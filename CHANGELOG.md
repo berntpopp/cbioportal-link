@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-07
+
+### Changed
+
+- Refresh Docker base image (`python:3.14-slim@sha256:f57c4c23b985`) and runtime Python dependencies (`filelock` 4.3.0 and dependency group updates).
+- Pin shared container release workflow to `genefoundry-router` `v0.16.2`, tighten workflow permissions, and update GitHub Actions pins.
+- Refresh `CITATION.cff` metadata.
+
 ## [0.4.1] - 2026-12-03
 
 ### Changed
