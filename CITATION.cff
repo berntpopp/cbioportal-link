@@ -5,21 +5,23 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below.
 title: cbioportal-link
-abstract: 'MCP server for cBioPortal somatic cancer genomics: alteration frequency by cancer type
-  with profiled denominators, studies, mutations and Cancer Hotspots (research use only).'
+abstract: 'MCP server for cBioPortal somatic cancer genomics: alteration frequency by cancer type with
+  profiled denominators, studies, mutations, OncoTree cancer types and Cancer Hotspots, with per-study
+  licences.'
 type: software
 authors:
 - family-names: Popp
   given-names: Bernt
   email: bernt.popp@charite.de
   affiliation: Charité – Universitätsmedizin Berlin
-version: 0.4.1
+version: 0.4.2
 license: MIT
 repository-code: https://github.com/berntpopp/cbioportal-link
 url: https://genefoundry.org
 keywords:
 - bioinformatics
 - cancer-genomics
+- cancer-hotspots
 - cbioportal
 - claude
 - fastmcp
@@ -30,4 +32,4 @@ keywords:
 - mcp-server
 - model-context-protocol
 - somatic-mutations
-date-released: '2026-11-20'
+date-released: '2026-12-03'
