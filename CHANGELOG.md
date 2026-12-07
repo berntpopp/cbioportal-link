@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-07
+
+### Fixed
+
+- Align `docker/docker-compose.npm.yml` with the fleet deploy contract (`GF_IMAGE` digest reference; attach single service only to `npm_proxy_network`).
+
 ## [0.4.2] - 2026-12-07
 
 ### Changed
