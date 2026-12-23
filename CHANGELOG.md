@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-23
+
+### Fixed
+
+- `--transport stdio` ignored SIGTERM and SIGINT, so the process kept running; both now end it.
+- A redirect loop or an undecodable upstream body is reported as `upstream_unavailable` instead of `internal`.
+- A call queued behind a slow cBioPortal request waits at most `max_wait_s` and then answers `rate_limited`; before, the wait was unbounded.
+- `_meta.next_commands` no longer suggests `get_mutation_hotspots` with an indel or splice change it rejects, nor the same truncated `get_gene_alteration_frequency` call again at `max_studies=10`.
+
+### Changed
+
+- Upgrade the locked dependency set (`fastapi` 0.168, `fastmcp` 4.2.11, `mcp` 2.4, `uvicorn` 0.58, `ruff` 0.17.8, `mypy` 2.5, `filelock` 4.7) and `github/codeql-action` 4.39.6.
+- The container security workflow has a job timeout.
+
 ## [0.4.3] - 2026-12-07
 
 ### Fixed

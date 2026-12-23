@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, get_args
 from pydantic import AfterValidator, Field, StrictBool, StrictInt
 
 from cbioportal_link.api.client import FETCH_TIMES
+from cbioportal_link.hotspots import residue_position
 from cbioportal_link.mcp.annotations import READ_ONLY_OPEN_WORLD
 from cbioportal_link.mcp.envelope import McpErrorContext, ToolReturn, as_result, run_mcp_tool
 from cbioportal_link.mcp.next_commands import cmd
@@ -195,7 +196,7 @@ def register_cbio_tools(mcp: FastMCP) -> None:
 
         def steps(p: dict[str, Any]) -> list[dict[str, Any]]:
             out = []
-            if p["truncated"]:
+            if p["truncated"] and max_studies < 10:
                 out.append(cmd("get_gene_alteration_frequency", **{**args, "max_studies": 10}))
             first = p["studies"][0]["study_id"] if p["studies"] else None
             if first:
@@ -335,7 +336,9 @@ def register_cbio_tools(mcp: FastMCP) -> None:
 
         def steps(p: dict[str, Any]) -> list[dict[str, Any]]:
             top = p["variants"][0]["protein_change"] if p["variants"] else None
-            hot = [cmd("get_mutation_hotspots", gene=p["gene"], residue=top)] if top else []
+            # An indel or splice change (E746_A750del) is not a residue the hotspot tool accepts.
+            known = top is not None and residue_position(top) is not None
+            hot = [cmd("get_mutation_hotspots", gene=p["gene"], residue=top)] if known else []
             return _paged(p, "get_gene_mutations", args) + hot
 
         return await _run(
