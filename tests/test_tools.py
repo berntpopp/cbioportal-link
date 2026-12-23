@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastmcp import Client
 
 from cbioportal_link.mcp.capabilities import TOOLS
@@ -194,3 +195,56 @@ async def test_unknown_three_letter_code_is_an_error_not_zero(facade: Any) -> No
         assert '"G12C"' in body["message"]
     hot = await _raw(facade, "get_mutation_hotspots", {"gene": "EGFR", "residue": "L858Xyz"})
     assert hot.is_error is True and hot.structured_content["field"] == "residue"
+
+
+@pytest.mark.parametrize(("change", "suggested"), [("V600E", True), ("E746_A750del", False)])
+async def test_hotspot_step_is_only_offered_for_a_change_the_tool_accepts(
+    facade: Any,
+    call_tool: Any,
+    cbio_service: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+    suggested: bool,
+) -> None:
+    async def fake(*_: Any) -> dict[str, Any]:
+        return {
+            "gene": "EGFR",
+            "variants": [{"protein_change": change}],
+            "total": 1,
+            "returned": 1,
+            "truncated": False,
+            "next_offset": None,
+            "retrieved_at": "2026-12-01T00:00:00Z",
+        }
+
+    monkeypatch.setattr(cbio_service, "get_gene_mutations", fake)
+    out = await call_tool(facade, "get_gene_mutations", {"gene": "EGFR", "study_id": "luad_tcga"})
+    assert out["success"], out
+    tools = [step["tool"] for step in out["_meta"]["next_commands"]]
+    assert ("get_mutation_hotspots" in tools) is suggested
+
+
+@pytest.mark.parametrize(("max_studies", "widens"), [(5, True), (10, False)])
+async def test_truncated_prevalence_never_suggests_the_same_call_again(
+    facade: Any,
+    call_tool: Any,
+    cbio_service: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    max_studies: int,
+    widens: bool,
+) -> None:
+    async def fake(*_: Any) -> dict[str, Any]:
+        return {
+            "gene": "BRAF",
+            "studies": [],
+            "truncated": True,
+            "retrieved_at": "2026-12-01T00:00:00Z",
+        }
+
+    monkeypatch.setattr(cbio_service, "get_gene_alteration_frequency", fake)
+    out = await call_tool(
+        facade, "get_gene_alteration_frequency", {"gene": "BRAF", "max_studies": max_studies}
+    )
+    assert out["success"], out
+    tools = [step["tool"] for step in out["_meta"]["next_commands"]]
+    assert ("get_gene_alteration_frequency" in tools) is widens

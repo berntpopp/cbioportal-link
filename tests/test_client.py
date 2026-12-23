@@ -229,3 +229,34 @@ async def test_cache_is_bounded_by_bytes_not_entries(respx_mock: respx.MockRoute
     assert c._cache_bytes <= 200 and len(c._cache) < 6
     assert c._cache_bytes == sum(entry[2] for entry in c._cache.values())
     await c.aclose()
+
+
+@respx.mock(base_url=BASE)
+async def test_redirect_loop_is_upstream_unavailable(
+    respx_mock: respx.MockRouter, client: CbioClient
+) -> None:
+    respx_mock.route().mock(return_value=httpx.Response(302, headers={"location": "/loop"}))
+    with pytest.raises(UpstreamUnavailableError):
+        await client.get_json("/api/genes/BRAF")
+
+
+@respx.mock(base_url=BASE)
+async def test_queue_behind_a_slow_request_is_bounded(respx_mock: respx.MockRouter) -> None:
+    c = CbioClient(CbioSettings(min_interval_s=0.0, max_wait_s=0.05))
+    c._cache_put(INFO_PATH, load("info"), 10)
+    release = asyncio.Event()
+
+    async def slow(_: httpx.Request) -> httpx.Response:
+        await release.wait()
+        return httpx.Response(200, json=load("gene_BRAF"))
+
+    respx_mock.get(path__regex=r"^/api/genes/").mock(side_effect=slow)
+    first = asyncio.create_task(c.get_json("/api/genes/A"))
+    await asyncio.sleep(0.01)
+    with pytest.raises(RateLimitedError) as err:
+        await asyncio.wait_for(c.get_json("/api/genes/B"), 2)
+    assert err.value.retryable and err.value.extra["retry_after_s"] == 0.05
+    release.set()
+    await first
+    assert await c.get_json("/api/genes/C")  # the lock was handed back
+    await c.aclose()

@@ -178,6 +178,18 @@ class CbioClient:
         if not task.cancelled() and task.exception() is None:
             self._cache_put(key, *task.result())
 
+    async def _take_turn(self) -> None:
+        """Take the one-request-in-flight lock, waiting at most ``max_wait_s`` behind others."""
+        try:
+            await asyncio.wait_for(self._sequential.acquire(), self.settings.max_wait_s)
+        except TimeoutError:
+            raise RateLimitedError(
+                "The shared cBioPortal request queue is full. Retry after retry_after_s seconds.",
+                retryable=True,
+                retry_after_s=self.settings.max_wait_s,
+            ) from None
+        self.upstream_requests += 1
+
     async def _fetch(
         self, method: str, path: str, params: dict[str, Any] | None, body: Any
     ) -> tuple[Any, int, float]:
@@ -188,20 +200,21 @@ class CbioClient:
                 delay = _retry_after(response) or self.settings.backoff_base_s * 2 ** (attempt - 1)
                 await asyncio.sleep(min(delay, 30.0))
             await self.limiter.acquire()
-            self.upstream_requests += 1
+            await self._take_turn()
             try:
-                async with self._sequential:
-                    response = await read_capped_response(
-                        self._http,
-                        method,
-                        path,
-                        params=params,
-                        json=body,
-                        max_bytes=self.settings.max_response_bytes,
-                    )
-            except httpx.TimeoutException, httpx.TransportError:
+                response = await read_capped_response(
+                    self._http,
+                    method,
+                    path,
+                    params=params,
+                    json=body,
+                    max_bytes=self.settings.max_response_bytes,
+                )
+            except httpx.RequestError:  # timeout, transport, redirect loop, bad encoding
                 response = None
                 continue
+            finally:
+                self._sequential.release()
             if response.status_code not in _RETRY_STATUS:
                 break
         if response is None or response.status_code in _RETRY_STATUS:
